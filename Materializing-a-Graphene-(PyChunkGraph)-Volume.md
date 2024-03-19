@@ -56,8 +56,22 @@ tq.insert(tasks)
 Once you've populated the queue, run Igneous, either locally or in the cloud, to pull tasks from the queue and transfer image shards to the destination bucket.
 
 ```
+# example for local execution
 igneous --parallel 8 execute -x sqs://my-igneous-queue
 ```
+
+This process can take a while. The limiting factor is how quickly the PyChunkGraph can render the correct labels for a given chunk.
+
+## Downsampling
+
+Currently, sharded downsampling only produces 1 mip at a time and so is somewhat tedious since you have to run it 9-12 times for large volumes to get a sufficient number of mip levels. One possibility is to run it 5 or 6 times and then generate 5 unsharded mip levels at once. The reason for this constraint is memory usage. Hopefully in the future, we will be able to generate 2-3 sharded mips at once.
+
+```python
+igneous image downsample gs://MY_BUCKET --mip 0 --num-mips 1 --sharded --encoding cseg --fill-missing --chunk-size 128,128,32 --queue sqs://my-igneous-queue
+```
+
+At high mip levels, `raw+gzip` encoding becomes the most efficient as the downsampled segmentation approaches white noise.
+
 
 
 
