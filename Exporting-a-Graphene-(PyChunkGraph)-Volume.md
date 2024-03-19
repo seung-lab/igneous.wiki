@@ -8,7 +8,7 @@ First create the bucket where the data will be stored and an SQS queue (if neede
 
 There are two functions below. xfer65 and xfer65_l2. The former will render the root IDs (current global state of proofreading). The latter specifies `stop_layer=2` and will render the L2 aggregates (which will be a grid of small cubes of proofread data).
 
-Most of the time you'll want to pick "compressed_segmentation" for the encoding as it is backwards compatible with all neuroglancer viewers. "compresso" is compatible with Neuroglancer viewers updated since mid-2021 and is much smaller in file size. "crackle" is smaller still (and has other features too), but the viewer is more experimental.
+Most of the time you'll want to pick `compressed_segmentation` for the encoding as it is backwards compatible with all neuroglancer viewers. `compresso` is compatible with Neuroglancer viewers updated since mid-2021 and is much smaller in file size. `crackle` is smaller still (and has other features too), but the viewer is more experimental.
 
 ```python
 import igneous.task_creation as tc 
