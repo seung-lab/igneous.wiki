@@ -72,6 +72,48 @@ igneous image downsample gs://MY_BUCKET --mip 0 --num-mips 1 --sharded --encodin
 
 At high mip levels, `raw+gzip` encoding becomes the most efficient as the downsampled segmentation approaches white noise.
 
+## Multi-Resolution Meshing
+
+The next step is to generate multi-resolution meshes. There are four steps (two of them optional). 
+
+1. (optional) Compute the global voxel counts per an object.
+2. The base meshes per a grid space must be calculated. 
+3. (optional) Next, for images larger than pinky100, the spatial index should be loaded into a temporary SSD backed MySQL database with at least 100 GB of disk space and configured to accept connections from the internet. 
+4. Generate and process mutli-resolution sharded mesh tasks that use the MySQL database for querying which mesh fragments to fetch.
+
+### (Optional) Compute Global Voxel Counts
+
+When computing the base meshes, usually there are many tiny labels that slow down the process tremendously. If that doesn't matter, you can set the dust threshold to 0 and skip this step. If you set a dust threshold, since base meshes are calculated per a cutout, you may end up "chipping" meshes that only intersect with a small portion of a task. To avoid "chipping", you can make use of global voxel counts.
+
+```
+igneous image voxels count --mip 3 --queue sqs://my-igneous-queue 
+```
+
+Once you've processed that queue, you run the following command locally that aggregates the results. It can take a bit. For very large images, it's important to set the compression as `zstd` otherwise the [IntMap](https://github.com/seung-lab/mapbuffer) file may be several gigabytes (it will be pulled by many processes later). `zstd` will get it down to a few hundred MB in a reasonable amount of time.
+
+```
+igneous image voxels sum --mip 3 --compress zstd
+```
+
+### Initial Meshing
+
+Select a near-isotropic mip level. Set a dust threshold. If you set a non-zero dust threshold without `--dust-global`, some meshes will get chipped.
+
+If you didn't compute the global voxel counts set dust threshold to 0:
+
+```python
+igneous mesh forge gs://MY_BUCKET --mip 3 --dust-threshold 0 --fill-missing --queue sqs://my-igneous-queue
+```
+
+If you did compute the global voxel counts, you can pick any dust threshold safely:
+
+```python
+igneous mesh forge gs://MY_BUCKET --mip 3 --dust-threshold 1000 --dust-global --fill-missing --queue sqs://my-igneous-queue
+```
+
+
+
+
 
 
 
