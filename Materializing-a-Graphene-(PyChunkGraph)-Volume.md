@@ -97,18 +97,42 @@ igneous image voxels sum --mip 3 --compress zstd
 
 ### Initial Meshing
 
-Select a near-isotropic mip level. Set a dust threshold. If you set a non-zero dust threshold without `--dust-global`, some meshes will get chipped.
+Select a near-isotropic mip level. Set a dust threshold. If you set a non-zero dust threshold without `--dust-global`, some meshes will get chipped. If you set a zero threshold, a lot of time will be wasted on tiny insignificant objects.
 
 If you didn't compute the global voxel counts set dust threshold to 0:
 
 ```python
-igneous mesh forge gs://MY_BUCKET --mip 3 --dust-threshold 0 --fill-missing --queue sqs://my-igneous-queue
+igneous mesh forge gs://MY_BUCKET --mip 3 --dust-threshold 0 --fill-missing --sharded --queue sqs://my-igneous-queue
 ```
 
 If you did compute the global voxel counts, you can pick any dust threshold safely:
 
 ```python
-igneous mesh forge gs://MY_BUCKET --mip 3 --dust-threshold 1000 --dust-global --fill-missing --queue sqs://my-igneous-queue
+igneous mesh forge gs://MY_BUCKET --mip 3 --dust-threshold 1000 --dust-global --sharded --fill-missing --queue sqs://my-igneous-queue
+```
+
+## (Highly Advised) Setup a MySQL Spatial Index
+
+Once you are done processing the initial mesh fragment files, a JSON spatial index file will have been generated for each task. This index is necessary to process sharded meshes since otherwise you won't be able to determine which fragment files contain the mesh pieces you need to complete a merge.
+
+Igneous can use these JSON files as a spatial index on its own, but beyond a certain volume size (above pinky100 is a good rule of thumb) it becomes unwieldy as each mesh merge task will query all spatial index files. This is both costly in additional requests (it will cost some Class B request money that grows quadraticly) and in processing time (could be many minutes or hours per a task).
+
+Thus, it makes sense to process it once and serve efficient queries from a temporary MySQL server. (NOTE: If you are running everything on a local cluster, you can probably use an sqlite database which requires less setup. In that case, skip to the command and run it using `sqlite://spatial-index.db`)
+
+On Google Cloud Platform, go to "Cloud SQL" and pick a server with at least two cores and 100 GB of SSD storage. The server will likely stall during upload if HDD is selected. Configure it with a password, a public IP, and allow it to listen to connections from the internet `0.0.0.0/0`. 
+
+Then run the following Igneous command which may take a bit (20 minutes to an hour?). Insert your password and host IP in the appropriate areas of the database path.
+
+```bash
+igneous mesh spatial-index db gs://MY_BUCKET mysql://root:{pwd}@{host_IP}/spatial-index
+```
+
+## Create Multi-Resolution Sharded Meshes
+
+Now create the mesh merging tasks.
+
+```bash
+igneous mesh merge-sharded --nlod 5 gs://MY_BUCKET --spatial-index-db mysql://root:{pwd}@{host_IP}/spatial-index --queue sqs://my-igneous-queue
 ```
 
 
