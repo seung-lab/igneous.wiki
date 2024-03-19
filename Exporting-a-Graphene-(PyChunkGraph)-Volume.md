@@ -111,7 +111,7 @@ If you did compute the global voxel counts, you can pick any dust threshold safe
 igneous mesh forge gs://MY_BUCKET --mip 3 --dust-threshold 1000 --dust-global --sharded --fill-missing --queue sqs://my-igneous-queue
 ```
 
-## (Highly Advised) Setup a MySQL Spatial Index
+### (Highly Advised) Setup a MySQL Spatial Index
 
 Once you are done processing the initial mesh fragment files, a JSON spatial index file will have been generated for each task. This index is necessary to process sharded meshes since otherwise you won't be able to determine which fragment files contain the mesh pieces you need to complete a merge.
 
@@ -127,7 +127,7 @@ Then run the following Igneous command which may take a bit (20 minutes to an ho
 igneous mesh spatial-index db gs://MY_BUCKET mysql://root:{pwd}@{host_IP}/spatial-index
 ```
 
-## Create Multi-Resolution Sharded Meshes
+### Create Multi-Resolution Sharded Meshes
 
 Now create the mesh merging tasks.
 
